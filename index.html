@@ -2366,7 +2366,7 @@ function sunucuBaslat(){
     $('#quiz').innerHTML=S.quizler.map(q=>'<option value="'+q.id+'"'+(q.id===S.quizId?' selected':'')+'>'+e(q.ad)+' ('+q.n+' soru)</option>').join('');
     $('#quiz').hidden=$('#yeni').hidden=S.faz!=='lobi';$('#qr').hidden=S.faz!=='lobi';
     let h='';
-    if(S.faz==='lobi')h='<h1>QR\'ı okut, masanı kaydet</h1><p>'+e(adres)+'</p><br>'+T.map(t=>'<div class="kutu">'+e(t.ad)+' <span onclick="git(\'at\',\''+t.id+'\')" style="cursor:pointer;color:#888">✕</span></div>').join('');
+    if(S.faz==='lobi')h='<h1>QR\'ı okut, masanı kaydet</h1><br>'+T.map(t=>'<div class="kutu">'+e(t.ad)+' <span onclick="git(\'at\',\''+t.id+'\')" style="cursor:pointer;color:#888">✕</span></div>').join('');
     if(S.faz==='soru')h='<div class="sahne">'+img(S.gorsel,'afis')+'<div><h2>'+e(S.raunt)+' · '+e(S.dizi)+' · Soru '+(S.i+1)+'/'+S.n+'</h2><h1>'+e(S.soru)+'</h1><div class="sayac" id="s"></div>'+T.map(t=>'<div class="kutu '+(t.geldi?'ok':'')+'">'+e(t.ad)+'</div>').join('')+'</div></div>';
     if(S.faz==='cevap')h='<div class="sahne">'+img(S.gorsel,'afis')+'<div><h2>Cevap '+(S.i+1)+'</h2><p>'+e(S.soru)+'</p><h1>'+e(S.cevap)+'</h1><p>Yanlış işaretlenen olursa kutuya tıkla</p>'+T.map(t=>'<div class="kutu '+(t.dogru?'ok':'')+'" style="cursor:pointer" onclick="git(\'isaret\',\''+t.id+'\')"><b>'+e(t.ad)+(t.cift?' ×2':'')+'</b><br>'+e(t.metin||'—')+'</div>').join('')+'</div></div>';
     if(S.faz==='puan'||S.faz==='son')h='<h1>'+(S.faz==='son'?'🏆 Kazanan: '+e(S.puan[0]?.ad||''):'Puan durumu')+'</h1>'+tablo(S.puan);
@@ -2376,5 +2376,26 @@ function sunucuBaslat(){
   document.addEventListener('keydown',k=>{if(k.key==='ArrowRight'&&sifre&&!/INPUT|TEXTAREA|SELECT/.test(k.target.tagName))git('ileri')});
   dongu(cek);
 }
-new URLSearchParams(location.search).has('sunucu')?sunucuBaslat():oyuncuBaslat();
+// ?panel : sadece sunucunun baktigi ekran, yansitma
+function panelBaslat(){
+  let sifre=sakla('qsifre'), mesgul=false;
+  $('#a').innerHTML='<div id="giris"><h1>Gizli panel</h1><input id="p" type="password" placeholder="Sunucu şifresi"><br><button onclick="giris()">Gir</button></div><div id="panel" hidden><div id="e"></div><button class="sade" onclick="git(\'geri\')">◀ Geri</button><button id="ileri" onclick="git(\'ileri\')">İleri ▶</button><br><button id="zorla" class="sade" hidden style="font-size:13px;padding:6px" onclick="zorla()">Acil: beklemeden aç</button></div>';
+  const cek=async()=>{if(!sifre)return;
+    let d;try{d=await rpc('panel',{p_sifre:sifre})}catch(h){if(h.message==='Sifre yanlis'){sifre='';sakla('qsifre','');$('#giris').hidden=false;$('#panel').hidden=true}throw h}
+    $('#giris').hidden=true;$('#panel').hidden=false;uygula(d,ciz)};
+  window.giris=async()=>{sifre=$('#p').value;sakla('qsifre',sifre);son='';try{await cek()}catch(h){alert(h.message)}};
+  window.git=async(islem,param)=>{if(mesgul)return;mesgul=true;try{await rpc('sunucu',{p_sifre:sifre,p_islem:islem,p_param:param??null});son='';await cek()}catch(h){alert(h.message)}mesgul=false};
+  window.zorla=()=>{if(confirm('Cevap vermeyen masa var. Yine de açılsın mı?'))git('zorla')};
+  function ciz(){const T=S.canli, ac=S.faz==='cevap';
+    let h='<h2>Soru '+(S.i+1)+'/'+S.n+' · '+({lobi:'Bekleme',soru:'Cevaplanıyor',cevap:'Cevap açık',puan:'Puan tablosu',son:'Bitti'})[S.faz]+'</h2>';
+    h+='<p>'+e(S.soru)+'</p><div class="kutu ok">'+e(S.dogruCevap)+'</div>'+(S.faz==='soru'?'<div class="sayac" id="s"></div>':'<br>');
+    h+=T.map(t=>'<div class="kutu '+(ac&&t.dogru?'ok':'')+'" '+(ac?'onclick="git(\'isaret\',\''+t.id+'\')"':'')+'><b>'+e(t.ad)+(t.cift?' ×2':'')+'</b><br>'+(t.geldi?e(t.metin||'—'):'⏳')+'</div>').join('');
+    h+=(ac?'<p>Kutuya basınca doğru/yanlış değişir</p>':'')+tablo(S.puan);
+    $('#e').innerHTML=h;
+    const b=S.faz==='soru'?T.filter(t=>!t.geldi).length:0;
+    $('#ileri').disabled=b>0;$('#ileri').textContent=b?b+' masa bekleniyor':S.faz==='lobi'?'Başlat ▶':S.faz==='soru'?'Cevabı aç ▶':'İleri ▶';$('#zorla').hidden=!b}
+  dongu(cek);
+}
+const mod=new URLSearchParams(location.search);
+mod.has('panel')?panelBaslat():mod.has('sunucu')?sunucuBaslat():oyuncuBaslat();
 </script>
